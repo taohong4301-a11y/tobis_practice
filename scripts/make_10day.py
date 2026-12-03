@@ -20,10 +20,32 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "10日冲刺"
 JA = re.compile(r"[぀-ヿ一-鿿]")
 
-VOL1 = ("Vol.1 第1週", "https://youtu.be/Defi33Zgb_0", "output/ep01_w1_chapters.txt")
-VOL2 = ("Vol.2 第2週", "https://youtu.be/-LjZuKdLQgI", "output/ep02_w2_chapters.txt")
-SH02 = ("跟读音轨 第2週", "电脑：output\\sh02.mp4（上传后补链接）", "output/sh02_chapters.txt")
-VOL3 = ("Vol.3 第3週", "电脑：output\\ep03_w3.mp4（生成中，上传后补链接）", "output/ep03_w3_chapters.txt")
+def yt(stem):
+    """上传脚本会把链接写进 output/<名字>_youtube.txt；还没上传就返回 None。"""
+    f = ROOT / "output" / f"{stem}_youtube.txt"
+    return f.read_text(encoding="utf-8").strip() if f.exists() else None
+
+
+VOL1 = ("Vol.1 第1週", yt("ep01_w1"), "output/ep01_w1_chapters.txt")
+VOL2 = ("Vol.2 第2週", yt("ep02_w2"), "output/ep02_w2_chapters.txt")
+SH02 = ("跟读音轨 第2週", yt("sh02"), "output/sh02_chapters.txt")
+VOL3 = ("Vol.3 第3週", yt("ep03_w3"), "output/ep03_w3_chapters.txt")
+GITHUB = "https://github.com/taohong4301-a11y/tobis_practice/blob/master/"
+
+
+def gh(path):
+    """仓库里的文件在 GitHub 上的链接（手机也能点开，私有仓库需要登录 GitHub）。"""
+    from urllib.parse import quote
+    return GITHUB + quote(path)
+
+
+def secs(ts):
+    parts = [int(x) for x in ts.split(":")]
+    return sum(v * 60 ** k for k, v in enumerate(reversed(parts)))
+
+
+def at(link, ts):
+    return f"{link}?t={secs(ts)}" if link and ts else link
 
 
 def load(path):
@@ -137,14 +159,25 @@ def chapter_times(path):
     return times
 
 
+def chapter_hits(video, keys):
+    """[(章节名, 开始时间, 直接跳到该章节的链接)]"""
+    name, link, chap_file = video
+    times = chapter_times(chap_file)
+    out = []
+    for k in keys:
+        hit = [(t, ts) for t, ts in times.items() if t.startswith(k)]
+        ts = hit[0][1] if hit else None
+        out.append((k, ts, at(link, ts) if link else None))
+    return out
+
+
 def video_lines(videos):
     lines = []
-    for (name, link, chap_file), keys in videos:
-        times = chapter_times(chap_file)
-        lines.append(f"- **{name}**：{link}")
-        for k in keys:
-            hit = [(ts, t) for t, ts in times.items() if t.startswith(k)]
-            lines.append(f"  - [ ] 「{k}」" + (f"（{hit[0][0]} 开始）" if hit else ""))
+    for video, keys in videos:
+        name, link, _ = video
+        lines.append(f"- **{name}**：{link or '（还没上传）'}")
+        for k, ts, url in chapter_hits(video, keys):
+            lines.append(f"  - [ ] [「{k}」{'（' + ts + ' 开始）' if ts else ''}]({url})" if url else f"  - [ ] 「{k}」")
     return lines
 
 
@@ -215,7 +248,7 @@ def write_day(day, cards):
               "| 15:10–16:10 | ⑥ 视频：Vol.3 C套 章节 |",
               "| 16:10–16:30 | 收尾：写「考试当天策略卡」（见《00_总览》） |\n"]
         L += ["## ① 复习\n"] + review_block(day)
-        L += ["\n## ② 模考 G 彩排\n", "- [ ] 电脑：`output\\mockG.mp4`（上传后补链接）。**一次做完不暂停**，全程录音。答案在 `docs/答案/模考G_答案.md`，做完再开。"]
+        L += ["\n## ② 模考 G 彩排\n", f"- [ ] 视频：{yt('mockG') or '电脑 output 文件夹里的 mockG.mp4'}　**一次做完不暂停**，全程录音。答案：{gh('docs/答案/模考G_答案.md')}（做完再开）"]
         L += ["\n## ⑤ 视译清单（看原文直接说）"] + source_list(day["sight"])
         L += ["\n## ⑥ 视频\n"] + video_lines(day["video"])
         return "\n".join(L) + "\n"
@@ -242,7 +275,7 @@ def write_day(day, cards):
     L += ["\n## ⑤ 听（60 分）\n"]
     if day.get("mock"):
         m = day["mock"]
-        L += [f"- [ ] **模考 {m}**（约 21 分钟；剩下的时间先只听自己的录音，标出卡住的地方，不看答案）：电脑 `output\\mock{m}.mp4`（上传后补链接）。**一次做完不暂停**，全程手机录音。",
+        L += [f"- [ ] **模考 {m}**（约 21 分钟；剩下的时间先只听自己的录音，标出卡住的地方，不看答案）：{yt('mock' + m) or '电脑 output 文件夹里的 mock' + m + '.mp4'}　**一次做完不暂停**，全程手机录音。",
               f"- [ ] 答案在 `docs/答案/模考{m}_答案.md`，**明天第一件事再打开**，今天不要看。",
               "- 听不懂的题也要开口：说出能听到的主语和数字。"]
     else:
@@ -318,9 +351,99 @@ def overview(cards):
         "4. Part 2 每个方向最后 3 题是同一话题。5. 一题没做好就忘掉，下一题重新开始。6. 我最容易犯的错：＿＿＿＿（Day09 填）\n",
         "## 文件\n",
         f"- Anki 卡组：`anki_tobis_10days.csv`（{len(cards)} 张；导入后自动分成 10 个子卡组）。导入：Anki 电脑版「文件 → 导入」，同步后手机也能刷。",
-        "- 视频：Vol.1 https://youtu.be/Defi33Zgb_0 · Vol.2 https://youtu.be/-LjZuKdLQgI · 跟读音轨、Vol.3、模考 E/F/G 在电脑 `output\\` 里，上传后补链接。",
+        "- 视频：" + " · ".join(f"{n} {yt(s) or '（未上传）'}" for n, s in [("Vol.1", "ep01_w1"), ("Vol.2", "ep02_w2"), ("跟读音轨", "sh02"), ("Vol.3", "ep03_w3"), ("模考E", "mockE"), ("模考F", "mockF"), ("模考G", "mockG")]),
+        "- **全部任务和链接汇总在《10日计划_任务清单.md》**，可以直接复制到日程/待办软件。",
         "- 题目原文件：`content/*.json`；模考答案：`docs/答案/`（做完模考再开）。",
     ]) + "\n"
+
+
+def chapter_minutes(video, key):
+    """某个章节大约多少分钟（到下一章开始为止）。"""
+    times = list(chapter_times(video[2]).items())
+    for k, (title, ts) in enumerate(times):
+        if title.startswith(key):
+            if k + 1 < len(times):
+                return max(1, round((secs(times[k + 1][1]) - secs(ts)) / 60))
+    return None
+
+
+def task_plan(cards):
+    """《10日计划_任务清单.md》：每个任务一行（时长 · 建议时间 · 链接），可以直接复制到日程/待办软件。"""
+    anki_url = gh("docs/10日冲刺/anki_tobis_10days.csv")
+    anki = f"[🃏 Anki 卡组]({anki_url})"
+    L = ["# 考前 10 天任务清单（12/3 – 12/12，12/13 考试）\n",
+         "> **用法**：每一行是一个任务，格式是【时长 · 建议开始时间】任务内容 + 链接。",
+         "> 时间可以整体挪、也可以拆开放到别的时段；**同一天里尽量按顺序做**（先复习、再新内容、最后视频）。",
+         "> 每行都可以直接复制到 Notion / 滴答清单 / 日历里，点链接就能开始。\n",
+         "## 常用链接\n",
+         f"- 📘 10 天总览（方法、复习规则、笔记本怎么记）：{gh('docs/10日冲刺/00_总览.md')}",
+         f"- 🃏 Anki 卡组（{len(cards)} 张，每天一个子卡组）：{anki_url}→ 电脑版 Anki「文件 → 导入」，同步后手机可刷",
+         "- 🎬 视频：" + " · ".join(f"[{n}]({yt(s)})" if yt(s) else f"{n}（未上传）" for n, s in
+                                [("Vol.1", "ep01_w1"), ("Vol.2", "ep02_w2"), ("跟读音轨", "sh02"), ("Vol.3", "ep03_w3"),
+                                 ("模考E", "mockE"), ("模考F", "mockF"), ("模考G", "mockG")]),
+         f"- 📝 模考答案（做完再开）：[E]({gh('docs/答案/模考E_答案.md')}) · [F]({gh('docs/答案/模考F_答案.md')}) · [G]({gh('docs/答案/模考G_答案.md')})",
+         f"- 📄 A套台本：{gh('docs/台本/A套_Part2短文_40题.md')}\n",
+         "> 链接打开 GitHub 文件需要登录 GitHub（私有仓库）。视频是「私享」：要在 YouTube 登录同一个账号才能看，或在 YouTube Studio 改成「不公开 / 公开」。\n"]
+    for day in DAYS:
+        n = day["n"]
+        pack_url = gh(f"docs/10日冲刺/{day_file(day)}")
+        pack = f"[📄 学习包]({pack_url})"
+        L.append(f"\n---\n\n## Day{n:02d} · {day['date']} · {day['theme']}\n")
+        L.append(f"学习包（句子、单词表、答案都在里面）：{pack_url}\n")
+        if n == 10:
+            L += [f"- [ ] 【60分 · 09:00】Anki：所有到期卡　{anki}",
+                  f"- [ ] 【60分 · 10:10】错题本：从头到尾出声读一遍正确说法",
+                  f"- [ ] 【40分 · 11:20】数字 20 + 定型表現 20 + テンプレート 30，全部出声快速过　{pack}",
+                  f"- [ ] 【40分 · 14:00】做得最好的一段对话，找回感觉：[Vol.2 会話1]({at(VOL2[1], dict(chapter_times(VOL2[2])).get(next((t for t in chapter_times(VOL2[2]) if t.startswith('会話1')), ''), None))})",
+                  "- [ ] 【20分 · 14:40】CAIS「利用環境チェック」：耳机、麦克风、网络、浏览器、电源　https://www.cais.or.jp/",
+                  "- [ ] 【20分 · 15:00】确认考试时间、登录方法；准备笔记纸和笔；读一遍策略卡（总览最后一节）",
+                  "- [ ] 早睡。**今天最多 4 小时，不学新内容**",
+                  "\n**12/13 考试**：考前 30 分钟出声热身（数字 10 题 + 定型表現 10 句），按策略卡做。"]
+            continue
+        if n == 9:
+            L += [f"- [ ] 【40分 · 08:30】给模考F打分（答案：{gh('docs/答案/模考F_答案.md')}），错题进错题本",
+                  f"- [ ] 【20分 · 09:10】Anki：到期卡　{anki}",
+                  f"- [ ] 【60分 · 09:40】**模考 G 彩排**（考试条件：耳机、麦克风、不暂停、全程录音）　{yt('mockG') or '电脑 output/mockG.mp4'}",
+                  f"- [ ] 【60分 · 10:50】模考 G 打分（答案：{gh('docs/答案/模考G_答案.md')}）",
+                  "- [ ] 【50分 · 12:00】错题本：所有 ✗ 的题出声说一遍",
+                  f"- [ ] 【60分 · 14:00】视译：D套 会話D3・D4（看原文直接说）　{pack}"]
+            for video, keys in day["video"]:
+                for k, ts, url in chapter_hits(video, keys):
+                    mins = chapter_minutes(video, k)
+                    L.append(f"- [ ] 【{mins or '?'}分】视频：{video[0]}「{k}」　" + (f"[▶ 打开]({url})" if url else "（未上传）"))
+            L.append("- [ ] 【20分 · 16:10】写「考试当天策略卡」（总览最后一节），填上自己最容易犯的错")
+            continue
+
+        new_cards = len([c for c in cards if c["day"] == n])
+        if n == 1:
+            L.append(f"- [ ] 【10分 · 08:20】（只做一次）把 Anki 卡组导入电脑版 Anki 并同步到手机　{anki}")
+        L.append(f"- [ ] 【30分 · 08:30】① 复习：Anki 刷完所有到期卡　{anki}")
+        rb = [x.replace("- [ ] ", "") for x in review_block(day)[1:]]
+        if day.get("review_mock"):
+            m = day["review_mock"]
+            L.append(f"- [ ] 【40分 · 08:30】① 先给模考{m}打分：听自己的录音，对照答案 {gh(f'docs/答案/模考{m}_答案.md')}，错题进错题本")
+            rb = [x for x in rb if "模考" not in x]
+        for x in rb:
+            L.append(f"- [ ] 【15分】① 复习：{x}　{pack}")
+        L.append(f"- [ ] 【60分 · 09:40】② 单词：Anki 学新卡（卡组 {deck_name(day)}，{new_cards} 张）+ 本子抄写单词表　{pack}")
+        L.append(f"- [ ] 【120分 · 10:50】③ 笔译（写在本子上，写完再看文件最下面的答案）：" + "、".join(UNITS[u][2] for u in day["write"]) + f"　{pack}")
+        sight = "、".join(UNITS[u][2] for u in day["sight"])
+        L.append(f"- [ ] 【60分 · 14:00】④ 视译（看原文直接说，手机录音）：{sight}　{pack}")
+        if day.get("mock"):
+            m = day["mock"]
+            L.append(f"- [ ] 【60分 · 15:10】⑤ **模考 {m}**（约 21 分钟，不暂停、全程录音；剩下时间只听录音标出卡住的地方，**不看答案**）　{yt('mock' + m) or '电脑 output/mock' + m + '.mp4'}")
+        else:
+            total = 0
+            for video, keys in day["video"]:
+                for k, ts, url in chapter_hits(video, keys):
+                    mins = chapter_minutes(video, k) or 0
+                    total += mins
+                    L.append(f"- [ ] 【{mins or '?'}分 · 15:10 起】⑤ 视频：{video[0]}「{k}」　"
+                             + (f"[▶ 打开]({url})" if url else "（未上传）"))
+            if total < 45:
+                L.append(f"- [ ] 【{60 - total}分】⑤ 剩下的时间：上面的章节**再做一遍，第二遍不暂停**（第一遍可以随时暂停）")
+        L.append("- [ ] 【20分 · 16:10】收尾：今天 ✗ 的题抄进错题本；看一眼明天的任务")
+    return "\n".join(L) + "\n"
 
 
 def main():
@@ -351,6 +474,7 @@ def main():
     for day in DAYS:
         (OUT / day_file(day)).write_text(write_day(day, cards), encoding="utf-8", newline="\n")
     (OUT / "00_总览.md").write_text(overview(cards), encoding="utf-8", newline="\n")
+    (OUT / "10日计划_任务清单.md").write_text(task_plan(cards), encoding="utf-8", newline="\n")
     by_day = {}
     for c in cards:
         by_day[c["day"]] = by_day.get(c["day"], 0) + 1

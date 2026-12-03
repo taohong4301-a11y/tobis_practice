@@ -188,6 +188,8 @@ Windows：kokoro-onnx 需要 Python 3.10–3.12，用 `py -3.12` 或 pyenv 的 3
 4. Vol.3（第 3 周）：**题目已写好**（2026-11-13，全文见 docs/TOBIS_W3_每日计划.md 附录 A–E），等审核；11/22 前实现演讲模式（speech/segment，按演讲人固定声音、分截播放），再生成。
 5. 第 4 周 + 冲刺周：模考 E、F、G **题目已写好**，答案在 docs/答案/（模考前不要给 Ellen 看答案）；要实现模考模式（"mode": "exam"：不出答案卡，只有 听→提示音→倒计时）；冲刺周的错题合集等 Ellen 12/4 的错误日志。
 6. 跟读音轨：第 2 周 `sh02_full.json` 已生成（待上传）；第 3 周 `sh03` 随 Vol.3 一起做（D 套对话 + 出力テンプレート），第 4 周模考周可以复用前面的音轨。
+- 2026-12-03 上传（私享）：跟读音轨 第2週 https://youtu.be/U-xSFianli8 · Vol.3 https://youtu.be/7b4Z-fSyVOw · 模考E https://youtu.be/ixCrQWrBkmI · 模考F https://youtu.be/hg3a9bbezf8 · 模考G https://youtu.be/y85Q4VTz36k（模考约 21 分钟）。
+- **考前 10 天（12/3–12/12）按 docs/10日冲刺/ 做**：`python scripts/make_10day.py` 重新生成每日学习包、Anki 卡组和《10日计划_任务清单.md》（链接自动从 output/*_youtube.txt 读取）。
 7. 生成 SRT 字幕文件（只在答案阶段显示）。封面图已完成（scripts/make_thumbnail.py）。
 8. 可选：接入商用 TTS（Azure / Google，用 Ellen 自己的 API key）作为第二种语音引擎，提高日语自然度。
 
