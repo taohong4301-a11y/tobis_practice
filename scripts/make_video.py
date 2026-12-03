@@ -254,7 +254,8 @@ def beep():
 
 def stamp(sec):
     m, s = divmod(int(np.ceil(sec + 0.5)), 60) if sec else (0, 0)  # 落在 3 秒章节卡的 0.5–1.5 秒处，不会停在上一题末尾
-    return f"{m}:{s:02d}"
+    h, m = divmod(m, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"  # YouTube 章节超过 1 小时要写成 1:00:56
 
 
 def with_dialogue(it, data):
