@@ -258,7 +258,13 @@ def stamp(sec):
 
 
 def with_dialogue(it, data):
-    """对话题（有 "dialogue" 字段）：挂上场景名、说话人和对方的信息，并检查说话人语言和方向一致。"""
+    """对话题（有 "dialogue" 字段）：挂上场景名、说话人和对方的信息，并检查说话人语言和方向一致。
+    演讲题（有 "speech" 字段）也走同一套：演讲人固定一个声音，参考译文用 ref_voice。"""
+    if "speech" in it:
+        meta = data["speeches"][it["speech"]]
+        sp = meta["speaker"]
+        return dict(it, dialogue=it["speech"], _scene=meta["title"], _speakers={"": sp}, _me=sp,
+                    _other={"name": "", "voice": meta["ref_voice"]})
     if "dialogue" not in it:
         return it
     meta = data["dialogues"][it["dialogue"]]
@@ -317,10 +323,13 @@ def build(spec, items, outname):
             add(seg(str(work / f"{key}c{s}.png"), silence(1.0), str(work / f"{key}c{s}")))
 
     summary = spec.get("summary", [])  # 可选：内容概要（日文、英文各一段），显示在开头卡和简介里
-    mode = spec.get("mode", "practice")  # practice（默认）/ shadow（跟读）/ exam（模考，待实现）
+    mode = spec.get("mode", "practice")  # practice（默认）/ shadow（跟读）/ exam（模考：不出答案卡）
     if mode == "shadow":
         how = ("① ゆっくり聞く → ② 声に出してくり返す → ③ 音声に重ねて読む（シャドーイング）",
                "Listen (slow) → repeat aloud → shadow along at normal speed.")
+    elif mode == "exam":
+        how = ("本番形式：答えは表示されません。止めずに最後まで通訳・録音し、終わってから解答例で確認してください。",
+               "Exam mode: no answers are shown. Interpret and record without stopping, then check the answer sheet.")
     else:
         how = ("合図音のあと、カウントダウン中に通訳し、答えを確認してください。",
                "Listen → beep → interpret during the countdown → check the answer.")
@@ -433,6 +442,9 @@ def build(spec, items, outname):
         n = int(it.get("countdown") or np.ceil(len(a_src) / SR * PAUSE_FACTOR + 3))
         countdown(n, lambda s: [(label, 40, GOLD, True, 40), ("INTERPRET  ·  通訳してください", 52, CYAN, True, 40),
                                 (str(s), 120, WHITE, True, 0)], f"q{i}")
+        if mode == "exam":  # 模考：不出答案卡，直接下一题
+            print(f"{i}/{len(items)} done", flush=True)
+            continue
 
         a_ref = tts(it["ref"], tgt_lang, i + 1, voice=it["_other"]["voice"] if scene else None)
         src_head = f"原文 · Source（{who}）" if scene else "原文 · Source"
